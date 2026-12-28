@@ -50,3 +50,9 @@ I learned how to write a Dockerfile, build a Docker image and run my application
 ![Docker network](screenshots/docker-network.png)
 ![Docker Compose](screenshots/docker-compose.png)
 
+
+![Docker build](screenshots/docker-build.png)
+![Home page](screenshots/home.png)
+![Register](screenshots/register.png)
+![Booking](screenshots/booking.png)
+![Tracking](screenshots/tracking.png)
