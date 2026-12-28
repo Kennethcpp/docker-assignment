@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+db
+screenshots
+README.md
+compose.yaml
+Dockerfile
+SUBMISSION.md

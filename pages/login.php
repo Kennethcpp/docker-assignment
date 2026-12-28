@@ -3,20 +3,31 @@ $pageTitle = 'Sign In';
 require_once __DIR__ . '/../includes/header.php';
 if (isLoggedIn()) redirect(SITE_URL . '/pages/dashboard.php');
 
+if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+
 $error = '';
+$email = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $db = getDB();
-    $email = trim($_POST['email'] ?? '');
-    $pass  = $_POST['password'] ?? '';
-    $stmt = $db->prepare("SELECT * FROM users WHERE email=? AND is_active=1");
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
-    if ($user && password_verify($pass, $user['password_hash'])) {
-        $_SESSION['user_id']   = $user['id'];
-        $_SESSION['user_name'] = $user['full_name'];
-        $_SESSION['role']      = $user['role'];
-        redirect(isAdmin() ? SITE_URL.'/admin/index.php' : SITE_URL.'/pages/dashboard.php');
+    $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $pass  = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $token = is_string($_POST['csrf'] ?? null) ? $_POST['csrf'] : '';
+
+    if (!hash_equals($_SESSION['csrf'], $token)) {
+        $error = 'Your session expired. Please try again.';
+    } elseif ($email === '' || $pass === '') {
+        $error = 'Please enter your email and password.';
     } else {
+        $stmt = getDB()->prepare("SELECT * FROM users WHERE email=? AND is_active=1");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if ($user && $user['password_hash'] && password_verify($pass, $user['password_hash'])) {
+            loginUser($user);
+            if (!empty($_POST['remember'])) rememberUser($user['id']);
+            // Send admins to the admin panel only once it exists
+            $hasAdmin = is_file(__DIR__ . '/../admin/index.php');
+            redirect(SITE_URL . (isAdmin() && $hasAdmin ? '/admin/index.php' : '/pages/dashboard.php'));
+        }
         $error = 'Invalid email or password. Please try again.';
     }
 }
@@ -29,9 +40,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 .auth-card-header h1 { color:white;font-size:1.6rem;margin-bottom:4px; }
 .auth-card-header p { color:rgba(255,255,255,0.65);font-size:0.875rem; }
 .auth-card-body { padding:36px; }
-.auth-divider { text-align:center;color:var(--gray-300);font-size:0.82rem;margin:20px 0;position:relative; }
-.auth-divider::before,.auth-divider::after{content:'';position:absolute;top:50%;width:40%;height:1px;background:var(--gray-100);}
-.auth-divider::before{left:0;}.auth-divider::after{right:0;}
 .auth-footer { text-align:center;padding:0 36px 32px;font-size:0.875rem;color:var(--text-light); }
 .auth-footer a{color:var(--gold-dim);font-weight:600;}
 .pass-toggle{position:relative;}
@@ -50,9 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="auth-card-body">
                 <?php if ($error): ?><div class="alert alert-error">⚠️ <?= sanitize($error) ?></div><?php endif; ?>
                 <form method="POST">
+                    <input type="hidden" name="csrf" value="<?= $_SESSION['csrf'] ?>">
                     <div class="form-group">
                         <label class="form-label">Email Address</label>
-                        <input type="email" name="email" class="form-control" placeholder="you@example.com" required value="<?= sanitize($_POST['email'] ?? '') ?>">
+                        <input type="email" name="email" class="form-control" placeholder="you@example.com" required value="<?= sanitize($email) ?>">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Password</label>
@@ -65,20 +74,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <label style="display:flex;gap:8px;align-items:center;cursor:pointer">
                             <input type="checkbox" name="remember"> Remember me
                         </label>
-                        <a href="#" style="color:var(--gold-dim);font-weight:600">Forgot password?</a>
+                        <a href="contact.php" style="color:var(--gold-dim);font-weight:600">Forgot password?</a>
                     </div>
                     <button type="submit" class="btn btn-primary btn-full btn-lg">Sign In →</button>
                 </form>
-                <div class="auth-divider">or sign in with</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-                    <button class="btn btn-secondary">🌐 Google</button>
-                    <button class="btn btn-secondary">📘 Facebook</button>
-                </div>
-                <div style="background:var(--off-white);border-radius:12px;padding:14px;margin-top:20px;font-size:0.8rem;color:var(--text-light);text-align:center">
-                    <strong>Demo credentials:</strong><br>
-                    Admin: admin@finups.com / password<br>
-                    User: john@example.com / password
-                </div>
             </div>
             <div class="auth-footer">
                 Don't have an account? <a href="register.php">Create one free →</a>

@@ -1,0 +1,49 @@
+services:
+  web:
+    build: .
+    image: ${DOCKERHUB_USER:-yourusername}/finups:1.0
+    container_name: finups-web
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: finups_db
+      DB_USER: finups
+      DB_PASS: ${DB_PASSWORD:-finups_pass}
+      SITE_URL: http://localhost:8080
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - finups-net
+    restart: unless-stopped
+
+  db:
+    image: mariadb:10.11
+    container_name: finups-db
+    environment:
+      MYSQL_DATABASE: finups_db
+      MYSQL_USER: finups
+      MYSQL_PASSWORD: ${DB_PASSWORD:-finups_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - finups-net
+    restart: unless-stopped
+
+volumes:
+  db-data:
+    name: finups-db-data
+
+networks:
+  finups-net:
+    name: finups-net
+    driver: bridge

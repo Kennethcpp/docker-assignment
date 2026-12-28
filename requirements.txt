@@ -1,0 +1,4 @@
+# PHP app: dependencies are installed by the Dockerfile (no pip/composer packages)
+php 8.2 (Apache)
+pdo_mysql extension
+mariadb 10.11 (database container)
